@@ -1,0 +1,95 @@
+---
+name: prueba-de-compra
+description: Verifica si una compra de prueba quedó registrada en Elykia con su recorrido completo (canal, campaña, anuncio y hora de cada visita) o si entró sin recorrido, y explica por qué puede haber pasado. Requiere el conector MCP de Elykia. Usar justo después de hacer una compra de prueba, después de instalar o cambiar el tracking, al cambiar de medio de pago o de checkout, o cuando el usuario pregunta "¿llegó mi venta?".
+---
+
+# Prueba de compra
+
+## Cuándo usar esta skill
+
+El usuario hizo una compra de prueba (o quiere revisar una venta puntual) y necesita saber si el tracking la vio entera.
+
+Pedidos habituales:
+
+- "Acabo de hacer la compra #1234. ¿Llegó bien?"
+- "Hice una compra de prueba desde un anuncio de Instagram, fijate si quedó."
+- "Cambié el medio de pago, ¿se sigue midiendo?"
+- "¿De dónde vino mi última venta?"
+
+## Paso 0: requisitos
+
+Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, detenerse y explicar que la skill lee la orden y sus visitas desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". No aproximar con capturas.
+
+## Cómo hacer una buena prueba
+
+Si el usuario todavía no compró, darle estas instrucciones antes:
+
+1. Entrar desde un anuncio propio, tocándolo en el celular. No escribir la dirección a mano ni usar la vista previa del administrador de anuncios.
+2. Comprar con el medio de pago más usado por sus clientes, hasta ver la página de gracias.
+3. Anotar el número de orden y avisar.
+
+Una compra hecha entrando directo a la tienda prueba que la orden llega, pero no prueba que los parámetros del anuncio sobrevivan.
+
+## Flujo de análisis
+
+1. `list_profiles` para elegir el perfil.
+2. Si el usuario dio el número de orden: `get_customer_journey` con `orderNumber` (Tiendanube y Shopify) o con `orderId` (el resto de las plataformas). Si no lo dio: `list_recent_orders` con `limit: 10`, mostrar número de orden, fecha y monto (la fecha no trae hora), y pedirle que confirme cuál es. Si hay muchas del mismo día, pedirle el monto exacto.
+3. Pasar un solo identificador. Después comparar `matchedBy.platform` con la plataforma de la orden: si no coinciden, no es esa compra.
+4. Ubicar la compra dentro de la respuesta. `journey` es la primera compra de ese comprador y cada compra posterior es una entrada de `repeats`, pero ninguna trae número de orden. Identificarla por monto: cada `repeats[].ltv` es el monto de esa orden, y el de `journey` es `customer.ltv` menos la suma de los `repeats[].ltv`. Comparar con el `amount` de `list_recent_orders`. Si dos compras tienen el mismo monto, decir que no se pueden distinguir y mostrar las dos.
+5. Leer los toques de esa compra en orden: `channel`, `subChannel`, `campaign`, `adSet`, `adId` y la hora (`ms`). `purchasedAtTouch` es la posición de la compra contando desde 1. La hora del toque de compra puede venir como el cierre del día: no usarla para comparar. Las horas de las visitas sí, en la zona horaria del usuario.
+6. Traducir los canales antes de comparar:
+   - `channel: "meta"` es un anuncio de Instagram o Facebook; `subChannel` dice cuál.
+   - `channel: "organico"` con `subChannel` de una red (`instagram`, `google`) es una visita desde esa red **sin etiqueta de anuncio**.
+   - `channel: "organico"` con `subChannel: "unknown"` es directo.
+   - Los toques orgánicos traen `campaign: "(direct)"` siempre: no usar ese campo para decidir.
+7. Comparar con lo que el usuario dice que hizo: desde qué anuncio entró y más o menos cuándo.
+
+## Reglas de decisión
+
+| Veredicto | Criterios |
+|---|---|
+| Llegó completa | La orden aparece, `orphan` es `false` y el toque anterior a la compra coincide con el canal y la campaña del anuncio usado |
+| Llegó, pero sin la etiqueta del anuncio | La visita figura desde la misma red del anuncio pero como orgánica (`organico` con `subChannel` de esa red). El clic llegó; los parámetros no |
+| Llegó, pero con otro origen | La orden aparece con recorrido, pero el toque anterior a la compra es otro canal, directo o un sitio de referencia |
+| Llegó sin recorrido | `orphan: true`: la tienda cobró, pero el tracker no vio ninguna visita de ese comprador |
+| No se puede leer | `journey: null` con un `reason`. Decir cuál es el caso. Las órdenes de marketplace no tienen recorrido en el sitio y eso es correcto |
+| No aparece | La orden no está entre las pagas. Revisar si el pago quedó pendiente antes de culpar al tracking |
+
+Causas a revisar según el veredicto:
+
+- **Sin la etiqueta del anuncio u otro origen:** el link del anuncio no lleva parámetros UTM, o una redirección los borra (acortador, "link en la bio", cambio de dominio). Seguir con la skill `chequeo-utms-click-ids`.
+- **Sin recorrido:** el medio de pago no devuelve al comprador a la tienda, la página de gracias no carga el tracker, el checkout corre en otro dominio, o un bloqueador de anuncios en el navegador de la prueba.
+- **Campaña correcta pero sin anuncio (`adId` vacío):** falta el identificador del anuncio en los parámetros de URL.
+
+## Formato de salida
+
+### Veredicto
+
+Una línea: llegó completa, llegó sin la etiqueta del anuncio, llegó con otro origen, llegó sin recorrido, o no aparece.
+
+### El recorrido de la compra
+
+| # | Fecha y hora | Canal | Campaña | Conjunto y anuncio |
+|---|---|---|---|---|
+
+Marcar la fila de la compra. En "Conjunto y anuncio" va `adSet` y el `adId` (el conector no trae el nombre del anuncio). Si la orden entró sin recorrido, mostrar lo que venga en la respuesta (la dirección de entrada guardada en la orden, si está) y decir que es lo único que hay.
+
+### Lo que esperabas y lo que se registró
+
+Dos líneas, una al lado de la otra. Si coinciden, decirlo y terminar ahí.
+
+### Qué revisar
+
+Solo si no llegó completa: hasta tres causas, de la más probable a la menos, cada una con la forma de comprobarla.
+
+### Lo que no pude ver
+
+Qué no se pudo comprobar con una sola compra. Una prueba que sale bien dice que el camino funciona para ese dispositivo, ese navegador y ese medio de pago, no para todos. Para la foto general, usar `cobertura-del-tracking`.
+
+## Salvaguardas
+
+- No dar el tracking por bueno con una sola prueba que salió bien.
+- No dar el tracking por roto con una sola orden sin recorrido: puede ser el bloqueador de quien probó.
+- No inventar el recorrido de una orden que no lo tiene.
+- No mostrar datos personales del comprador más allá de lo que el usuario ya dijo.
+- No cambiar nada: la skill lee y diagnostica.
