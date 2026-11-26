@@ -22,6 +22,8 @@ Pedidos habituales:
 
 **Sin conector:** decir en una frase que hay dos formas de revisarlo (con una exportación, que muestra cómo están armados los links, o con la tienda conectada a Elykia, que muestra qué llegó de verdad) y seguir con la que el usuario tenga. Para la primera, pedir una exportación de los anuncios activos con su link de destino y sus parámetros de URL, y si existe, el reporte de fuentes de tráfico de la tienda. Avanzar con lo que haya y anotar el resto en "Lo que no pude ver".
 
+Si el usuario todavía no pegó nada, no quedarse solo en el pedido. En la misma respuesta darle algo para hacer ya: "Mientras tanto, abrí el link de uno de tus anuncios en el celular y copiá la dirección final. Si no trae `utm_` ni `fbclid`, ese anuncio está llegando sin etiqueta." Y la plantilla de Meta de más abajo, lista para pegar. Si eligió conectar la tienda, darle los pasos (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+
 ## Flujo de análisis
 
 ### Con el conector de Elykia

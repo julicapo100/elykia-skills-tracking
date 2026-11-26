@@ -20,8 +20,8 @@ Pedidos habituales:
 
 Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
 
-1. **Qué falta:** la skill lee la orden y sus visitas desde Elykia, y en esta conversación Elykia no está conectada.
-2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada te muestro cada visita de esa compra, con canal, campaña, anuncio y hora, y si coincide con el anuncio desde el que entraste." Si el usuario ya hizo la compra, avisarle: "Esa compra se hizo antes de conectar y no va a tener recorrido. Después de conectar hay que repetir la prueba."
+1. **Qué falta:** la skill lee la orden y sus visitas desde Elykia, y en esta conversación Elykia no está conectada. Si el usuario ya hizo la compra, decírselo en la primera línea: "Esa compra no la voy a poder revisar: se hizo sin Elykia conectada y no quedó su recorrido. Después de conectar hay que repetir la prueba."
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada te muestro cada visita de la compra, con canal, campaña, anuncio y hora, y si coincide con el anuncio desde el que entraste."
 3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los primeros 30 días son gratis: decirlo como dato, al final.
 4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Abrí el link del anuncio en el celular y mirá la dirección final. Si no trae `utm_` ni `fbclid`, ese anuncio no va a quedar asociado a la compra. Y confirmá en tu tienda que la orden figura como paga."
 

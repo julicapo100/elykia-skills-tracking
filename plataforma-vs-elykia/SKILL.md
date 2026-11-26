@@ -23,7 +23,7 @@ Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no es
 1. **Qué falta:** para comparar lo que dice la plataforma con lo que pasó hacen falta las ventas de la tienda con su recorrido, y la skill las lee desde Elykia, que en esta conversación no está conectada.
 2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada pongo lado a lado lo que se anota cada plataforma y lo que trackea Elykia, campaña por campaña, y te muestro si las plataformas sumadas se anotan más de lo que la tienda vendió."
 3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los datos empiezan el día de la conexión. Los primeros 30 días son gratis: decirlo como dato, al final.
-4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Sumá el valor de compras que reportan Meta y Google en el mes y comparalo con la facturación de tu tienda en las mismas fechas. Si las plataformas juntas se anotan más de lo que vendiste, ya tenés la respuesta de fondo. Fijate también qué ventana de atribución usás en Meta."
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Sumá el valor de compras que reportan Meta y Google en el mes y comparalo con la facturación de tu tienda en las mismas fechas. Si las plataformas juntas se anotan más de lo que vendiste, ya sabés que parte de ese ROAS son ventas que se anota más de una plataforma. Fijate también qué ventana de atribución usás en Meta."
 
 No repetir los pasos si el usuario sigue sin conectar.
 

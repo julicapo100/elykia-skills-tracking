@@ -62,7 +62,7 @@ Es lo que convierte una sospecha en una conclusión. Los eventos de compra que v
 **Los tres chequeos**
 
 1. **Cobertura.** Eventos de compra del Administrador de eventos (el total deduplicado) dividido las órdenes de la tienda.
-   - Más de 100%: hay compras contadas dos veces. Duplicación confirmada.
+   - Más de 100%: Meta ve más compras que órdenes pagas. Es duplicación, o el evento de compra se dispara en órdenes que después no se pagan (transferencia, efectivo, pago rechazado). Para separar las dos causas, comparar también contra las órdenes creadas: si aun así sobra, la duplicación queda confirmada.
    - Entre 90% y 100% [heurística]: sano.
    - Menos de 90%: se están perdiendo compras antes de llegar a Meta.
 2. **Aritmética de las dos fuentes.** Únicos esperados = navegador + servidor − superpuestos. Comparar con el total del evento y con las órdenes. Si no cierra, decirlo: los números de las capturas se contradicen o son de rangos distintos. En ese caso no concluir la cobertura: mostrar el resultado con cada total y pedir la exportación del Administrador de eventos. Si el servidor trae menos eventos que el navegador, la Conversions API está perdiendo compras: debería ver todas.
@@ -101,7 +101,7 @@ Procedimiento de verificación de la deduplicación (que esté configurada no si
 
 1. Confirmar que se envía el mismo `event_id` en la copia del navegador y en la copia del servidor del mismo evento.
 2. En el Administrador de eventos, confirmar que el evento muestra un conteo deduplicado, no dos totales separados.
-3. Comparar los conteos de eventos del navegador y del servidor en la misma ventana: una franja de superposición sana ronda el 60-90% [heurística]. Una superposición cercana al 0% significa que las claves de deduplicación nunca coinciden; casi el 100% de una sola fuente significa que uno de los canales no funciona. La superposición se mide sobre los eventos del servidor. Un aviso de Meta de que falta `event_id` pesa más que el porcentaje: con ese aviso la deduplicación no está verificada aunque la superposición parezca sana.
+3. Comparar los conteos de eventos del navegador y del servidor en la misma ventana: una franja de superposición sana ronda el 60-90% [heurística]. Una superposición cercana al 0% significa que las claves de deduplicación nunca coinciden; casi el 100% de una sola fuente significa que uno de los canales no funciona. La superposición se mide sobre los eventos del servidor. La etiqueta de Meta "cumple los requisitos" en deduplicación significa configurada, no verificada. Un aviso de Meta de que falta `event_id` pesa más que el porcentaje: con ese aviso la deduplicación no está verificada aunque la superposición parezca sana.
 
 Regla de señal vs. negocio: un evento técnicamente limpio que no representa valor (leads no calificados, agregados al carrito optimizados como si fueran compras) limita el veredicto a "requiere revisión", sin importar el EMQ.
 
