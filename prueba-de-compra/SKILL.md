@@ -18,7 +18,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, detenerse y explicar que la skill lee la orden y sus visitas desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". No aproximar con capturas.
+Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** la skill lee la orden y sus visitas desde Elykia, y en esta conversación Elykia no está conectada.
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada te muestro cada visita de esa compra, con canal, campaña, anuncio y hora, y si coincide con el anuncio desde el que entraste." Si el usuario ya hizo la compra, avisarle: "Esa compra se hizo antes de conectar y no va a tener recorrido. Después de conectar hay que repetir la prueba."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Abrí el link del anuncio en el celular y mirá la dirección final. Si no trae `utm_` ni `fbclid`, ese anuncio no va a quedar asociado a la compra. Y confirmá en tu tienda que la orden figura como paga."
+
+No dar un veredicto a partir de capturas: el chequeo manual sí se da. No repetir los pasos si el usuario sigue sin conectar.
 
 ## Cómo hacer una buena prueba
 
@@ -33,15 +40,17 @@ Una compra hecha entrando directo a la tienda prueba que la orden llega, pero no
 ## Flujo de análisis
 
 1. `list_profiles` para elegir el perfil.
-2. Si el usuario dio el número de orden: `get_customer_journey` con `orderNumber` (Tiendanube y Shopify) o con `orderId` (el resto de las plataformas). Si no lo dio: `list_recent_orders` con `limit: 10`, mostrar número de orden, fecha y monto (la fecha no trae hora), y pedirle que confirme cuál es. Si hay muchas del mismo día, pedirle el monto exacto.
+2. Si el usuario dio el número de orden: `get_customer_journey` con `orderNumber` (Tiendanube y Shopify) o con `orderId` (el resto de las plataformas). Si no lo dio: `list_recent_orders` con `limit: 10`, mostrar número de orden, fecha y monto (la fecha no trae hora), y pedirle que confirme cuál es. Las órdenes de un mismo día no vienen en orden de hora, así que la compra recién hecha puede no estar entre las primeras. Si las 10 son de hoy y `hasMore` es `true`, pedirle el monto exacto, traer todo el día (`from` y `to` = hoy, `limit: 50`, y `offset` si hace falta) y filtrar por ese monto. Si varias órdenes tienen el mismo monto, abrir el recorrido de cada una y elegir la que tenga una visita desde el canal y a la hora que dice el usuario.
 3. Pasar un solo identificador. Después comparar `matchedBy.platform` con la plataforma de la orden: si no coinciden, no es esa compra.
 4. Ubicar la compra dentro de la respuesta. `journey` es la primera compra de ese comprador y cada compra posterior es una entrada de `repeats`, pero ninguna trae número de orden. Identificarla por monto: cada `repeats[].ltv` es el monto de esa orden, y el de `journey` es `customer.ltv` menos la suma de los `repeats[].ltv`. Comparar con el `amount` de `list_recent_orders`. Si dos compras tienen el mismo monto, decir que no se pueden distinguir y mostrar las dos.
-5. Leer los toques de esa compra en orden: `channel`, `subChannel`, `campaign`, `adSet`, `adId` y la hora (`ms`). `purchasedAtTouch` es la posición de la compra contando desde 1. La hora del toque de compra puede venir como el cierre del día: no usarla para comparar. Las horas de las visitas sí, en la zona horaria del usuario.
+5. Leer los toques de esa compra en orden: `channel`, `subChannel`, `campaign`, `adSet`, `adId` y la hora (`ms`). `purchasedAtTouch` es la posición de la compra contando desde 1. El toque de compra suele venir con la hora del cierre del día, y hasta puede caer en el día siguiente: no usar ni su hora ni su día para comparar. Las horas de las visitas sí, en la zona horaria del usuario.
 6. Traducir los canales antes de comparar:
-   - `channel: "meta"` es un anuncio de Instagram o Facebook; `subChannel` dice cuál.
-   - `channel: "organico"` con `subChannel` de una red (`instagram`, `google`) es una visita desde esa red **sin etiqueta de anuncio**.
+   - `channel: "meta"` con campaña y `adId` es un anuncio de Instagram o Facebook; `subChannel` dice cuál.
+   - `channel: "meta"` con `subChannel: "link_in_bio"` y `adId` vacío es el link de la bio, no un anuncio.
+   - `channel: "organico"` con `subChannel` de una red o buscador (`instagram`, `google`) es una visita desde ahí **sin etiqueta de anuncio**.
+   - `channel: "organico"` con `subChannel: "newsletter"` es un mail, y trae su propia campaña.
    - `channel: "organico"` con `subChannel: "unknown"` es directo.
-   - Los toques orgánicos traen `campaign: "(direct)"` siempre: no usar ese campo para decidir.
+   - Casi todos los toques orgánicos traen `campaign: "(direct)"`, también los que vienen de una red: no usar ese campo para decidir si fue directo.
 7. Comparar con lo que el usuario dice que hizo: desde qué anuncio entró y más o menos cuándo.
 
 ## Reglas de decisión

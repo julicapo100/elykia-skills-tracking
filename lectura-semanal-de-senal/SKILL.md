@@ -17,7 +17,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, detenerse y explicar que la skill lee los datos de la tienda desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** la lectura se arma con las ventas, las visitas y las campañas que la skill lee desde Elykia, y en esta conversación Elykia no está conectada.
+2. **Qué va a poder ver:** "Con tu tienda conectada, todos los lunes te armo en una pantalla la facturación, la inversión y el resultado por canal contra la semana anterior, con un nivel de confianza del tracking. La primera lectura comparada sale a los 14 días."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Dividí la facturación de la semana por toda tu inversión en anuncios y comparala con la semana anterior. Es el MER, el único número que no depende de lo que diga ninguna plataforma."
+
+No repetir los pasos si el usuario sigue sin conectar.
 
 Con `connectedIso`: si la tienda lleva menos de 14 días conectada, no hay semana anterior completa para comparar. Hacer la lectura de la semana sola y decirlo.
 
@@ -27,13 +34,13 @@ Semana: los últimos 7 días cerrados (`from` = hace 7 días, `to` = ayer). Sema
 
 | Dato | Herramienta |
 |---|---|
-| Totales de la tienda | `get_kpi_snapshot`: facturación, inversión, MER, órdenes. Si trae `costMetricsGated`, no reportar margen ni ganancia |
+| Totales de la tienda | `get_kpi_snapshot`: facturación, inversión, MER, órdenes. El MER se informa sin impuestos, para que sea comparable con el ROAS de los canales: (`revenue` − `revenueTax`) / `spend`. Si `revenueTax` es 0 o no viene, usar `roi`. Si trae `costMetricsGated`, no reportar margen ni ganancia |
 | Por canal | `get_channels_overview`: inversión, ventas, ROAS, CAC y variación contra el período anterior. Incluye la fila de orgánico. Las ventas por canal vienen sin impuestos y la facturación total con impuestos: no van a sumar lo mismo, y hay que decirlo en una línea |
 | Por campaña | `get_channels_table`, `granularity: "campaign"` |
 | Cambios hechos en las campañas | `list_ad_changes` de la semana |
 | Promociones | `list_promotions`, si está disponible |
 | Fuentes de las visitas | `get_web_breakdown`, `dimension: "source"` |
-| Muestra de órdenes | `list_recent_orders` con `limit: 10` y el `from` y `to` de la semana (sin fechas devuelve las de hoy), y `get_customer_journey` para cada una. No mostrar nombre ni mail de los compradores |
+| Muestra de órdenes | `list_recent_orders` con el `from` y `to` de la semana (sin fechas devuelve las de hoy). Devuelve las más nuevas primero: para que la muestra no sea de un solo día, pedir 2 órdenes por día en 5 días distintos (`from` = `to` = ese día, `limit: 2`), y `get_customer_journey` para cada una. No mostrar nombre ni mail de los compradores |
 
 `get_kpi_snapshot` devuelve series diarias largas: usar solo los totales.
 
@@ -60,11 +67,11 @@ Cada umbral es una heurística de partida. Recalibrar por tienda.
 | Media | Una campaña relevante sin ventas asignadas, O 6 a 7 órdenes con recorrido, O una red con alerta de visitas sin etiqueta |
 | Baja | Varias campañas sin ventas asignadas, O 5 o menos órdenes con recorrido, O dos o más redes con alerta de visitas sin etiqueta |
 
-Regla de quiebre: una caída fuerte en las ventas de un solo canal contra la semana anterior, sin cambio de inversión ni de presupuesto, se trata primero como problema de tracking y después como problema de rendimiento. El conector no da la serie diaria por canal: si hace falta ubicar el día, pedir el rango partido en dos mitades.
+Regla de quiebre: una caída de 25% o más en las ventas de un solo canal, o de una campaña con 20 órdenes o más, contra la semana anterior, sin cambio de inversión ni de presupuesto, se trata primero como problema de tracking y después como problema de rendimiento. El conector no da la serie diaria por canal: si hace falta ubicar el día, pedir el rango partido en dos mitades.
 
 Regla de ruido: variaciones de menos del 10% en una semana no se comentan como tendencia.
 
-Regla de derivación: cada alerta apunta a la skill que sigue. Campañas sin ventas asignadas: `chequeo-utms-click-ids`. Órdenes sin recorrido: `cobertura-del-tracking`. ROAS de plataforma y facturación que no coinciden: `plataforma-vs-elykia`. Mover presupuesto: `estratega-escalado-elykia`.
+Regla de derivación: cada alerta apunta a la skill que sigue. Campañas sin ventas asignadas o visitas sin etiqueta: `chequeo-utms-click-ids`. Órdenes sin recorrido: `cobertura-del-tracking`. ROAS de plataforma y facturación que no coinciden: `plataforma-vs-elykia`. Mover presupuesto: `estratega-escalado-elykia`.
 
 ## Formato de salida
 

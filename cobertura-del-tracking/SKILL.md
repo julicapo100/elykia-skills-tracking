@@ -18,7 +18,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, detenerse y explicar que la skill lee los datos de la tienda desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** la skill lee las órdenes y sus visitas desde Elykia, y en esta conversación Elykia no está conectada.
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada reviso tus últimas 30 órdenes pagas y te digo cuántas tienen origen, cuántas entraron sin recorrido y qué tienen en común. Cuenta lo que se venda desde el día de la conexión."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Mirá tus últimas 20 órdenes en la tienda y contá cuántas se cargaron a mano o por WhatsApp, y con qué medio de pago se pagó cada una. Esas dos cosas explican la mayoría de las ventas sin origen."
+
+No repetir los pasos si el usuario sigue sin conectar.
 
 Con `connectedIso` de `list_profiles`, calcular los días desde la conexión. Las órdenes anteriores a esa fecha no tienen recorrido por definición: no entran en la muestra.
 
@@ -28,15 +35,15 @@ Con `connectedIso` de `list_profiles`, calcular los días desde la conexión. La
 2. Separar las órdenes de marketplace (por ejemplo `platform: "mercadolibre"`): no dejan visitas en el sitio y no cuentan ni a favor ni en contra. Informar cuántas son.
 3. Para cada orden restante, `get_customer_journey` con `orderNumber` (Tiendanube y Shopify) o `orderId` (el resto). Un identificador por llamada. Verificar `matchedBy.platform`.
 4. Ubicar la compra dentro de cada respuesta. `journey` es la primera compra del comprador y cada compra posterior es una entrada de `repeats`; ninguna trae número de orden. Identificarla por monto: cada `repeats[].ltv` es el monto de esa orden, y el de `journey` es `customer.ltv` menos la suma de los `repeats[].ltv`.
-5. Clasificar cada orden por los toques anteriores a la compra:
-   - **Con origen pago:** al menos un toque de un canal publicitario (`meta`, `google`, `tiktok`...).
-   - **Solo orgánico:** todos los toques son `channel: "organico"` con `subChannel` de una red o buscador. Puede ser orgánico genuino o anuncios sin etiqueta.
-   - **Solo directo:** todos los toques son `channel: "organico"` con `subChannel: "unknown"`. No es un error, pero una proporción alta sugiere parámetros perdidos.
+5. Clasificar cada orden por los toques anteriores a la compra. Las categorías se prueban en este orden y cada orden cae en una sola:
    - **Sin recorrido:** `orphan: true`.
    - **No legible:** `journey: null`. Anotar el `reason`.
-   El campo `campaign: "(direct)"` aparece en todo toque orgánico: no usarlo para clasificar.
+   - **Con origen pago:** al menos un toque de un canal publicitario (`meta`, `google`, `tiktok`...) con campaña. No cuenta `meta` con `subChannel: "link_in_bio"`, que es el link de la bio.
+   - **Solo directo:** todos los toques son `channel: "organico"` con `subChannel: "unknown"`. No es un error, pero una proporción alta sugiere parámetros perdidos.
+   - **Solo orgánico:** todo lo demás: redes y buscadores sin etiqueta de anuncio, link de la bio, newsletter, o mezcla de esos con directo. Puede ser orgánico genuino o anuncios sin etiqueta.
+   El campo `campaign: "(direct)"` aparece en casi todo toque orgánico, también en los que vienen de una red: no usarlo para clasificar.
 6. Calcular la cobertura: (con origen pago + solo orgánico + solo directo) sobre las órdenes revisadas, sin contar marketplace. Informar "solo directo" aparte.
-7. Mirar el último toque antes de la compra en las que sí tienen recorrido: cuántas cierran por un canal pago, cuántas por orgánico y cuántas por directo. Es lo que le da contenido a la respuesta cuando la cobertura sale sana.
+7. Mirar el último toque antes de la compra en las que sí tienen recorrido: cuántas cierran por un canal pago, cuántas por orgánico (el newsletter y el link de la bio cuentan acá; nombrarlos si pesan) y cuántas por directo. Es lo que le da contenido a la respuesta cuando la cobertura sale sana.
 8. Buscar qué tienen en común las que quedaron sin recorrido: fecha, monto y la dirección de entrada guardada en la orden. El conector no trae medio de pago, dispositivo ni hora de cada orden: pedirle al usuario que mire esas órdenes en su tienda y diga con qué se pagaron.
 9. Como contexto, `get_web_breakdown` por `device` y por `browser` del mismo rango. Son totales del sitio y no se cruzan orden por orden. Sirven para una sola cosa: detectar un dispositivo o navegador con más del 15% de las sesiones y menos de un tercio de la conversión del resto (`purchaseSessions / sessions`).
 10. Decir qué revisar primero.
@@ -51,7 +58,7 @@ Cada umbral es una heurística de partida. Recalibrar por tienda y decir cuál s
 | Cobertura parcial | Entre 65% y 85%. Los números por canal sirven para comparar canales entre sí, con cuidado en los totales |
 | Cobertura baja | Menos de 65%. Arreglar esto antes de mover presupuesto con los números por canal |
 
-Regla de muestra: con menos de 20 órdenes revisadas, informar la cobertura como un rango amplio y decir que la muestra es chica.
+Regla de muestra: con menos de 20 órdenes revisadas, decir que la muestra es chica e informar la cobertura como un rango de unos 15 puntos para cada lado (por ejemplo, 14 de 15 se informa como "entre 80% y 100%").
 
 Regla de concentración: si las órdenes sin recorrido se concentran en un medio de pago (dato que da el usuario), en unos días puntuales o en un rango de montos, eso apunta a una causa única y va primero. Si están repartidas, la causa más probable son bloqueadores y navegadores con protección de privacidad, que no se arreglan del lado de la tienda.
 

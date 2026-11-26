@@ -15,11 +15,17 @@ Pedidos habituales del usuario:
 - "¿Qué campañas escalo y cuáles apago?"
 - "Armame el plan de presupuesto."
 - "¿Qué hace la gente antes de comprarme?"
-- "Meta dice ROAS 5 y la facturación no se mueve."
 
 ## Paso 0: requisitos
 
-**Conector.** Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, detenerse y explicar que el plan necesita las ventas y el recorrido que trackea Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". No aproximar el análisis con exportaciones ni con datos que pase el usuario.
+**Conector.** Esta skill solo funciona con el conector MCP de Elykia. Si la herramienta `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** el plan se arma con las ventas y el recorrido que trackea Elykia, y en esta conversación Elykia no está conectada.
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada te digo qué campañas subir, bajar o pausar hoy y con qué presupuesto. A los 7 días sale un plan preliminar y a los 21 el completo."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del plan: "Calculá el MER del mes: la facturación de tu tienda dividido toda tu inversión en anuncios. Si está debajo de tu ROAS de equilibrio, no subas nada hasta tener el plan."
+
+No armar el plan con exportaciones ni con números que pase el usuario: el chequeo manual sí se da. No repetir los pasos si el usuario sigue sin conectar.
 
 **Madurez de los datos.** Elykia reconstruye el recorrido de cada cliente a medida que llegan los datos de la tienda y de las plataformas, y en general hacen falta unos 7 días desde la conexión para tener datos confiables. Con `connectedIso` de `list_profiles`, calcular cuántos días lleva conectada la tienda:
 
@@ -42,7 +48,7 @@ Todo sale del conector:
 | Presupuesto actual | `budget` de cada fila, en la moneda de `budgetCurrency`, y `budgetPeriod` para saber si es diario o total. Si no viene, usar el gasto diario promedio de la ventana y avisar que es una estimación |
 | ROAS que reporta la plataforma | `platformRoas` de cada fila (`platformRevenue / spend`) |
 | MER de la marca | De `get_kpi_snapshot`, misma ventana de 21 días: (`revenue` − `revenueTax`) / `spend`. El campo `roi` trae la facturación con impuestos; el ROAS de las campañas viene sin impuestos, y todo el plan se arma sobre esa misma base. Si `revenueTax` es 0 o no viene, usar `roi` tal cual. Ignorar `series` y `prevSeries` |
-| Costos | `get_kpi_snapshot`, misma ventana de 21 días. Si trae `costMetricsGated`, los costos están incompletos. Si no lo trae, breakeven = `revenue / profitBeforeAds` |
+| Costos | `get_kpi_snapshot`, misma ventana de 21 días. Si trae `costMetricsGated`, los costos están incompletos. Si no lo trae, breakeven = (`revenue` − `revenueTax`) / `profitBeforeAds` |
 | Promociones del período | `list_promotions` |
 | Recorrido de los clientes | `get_journey_funnel` |
 | Historias individuales | `get_customer_journey` |
@@ -64,13 +70,13 @@ Todas las decisiones se toman sobre ROAS. Los costos sirven para una sola cosa: 
 
 ### Postura de la marca, según el MER
 
-El MER (facturación de toda la tienda / toda la pauta) dice si el negocio puede sostener más pauta. Lo define la marca, no una campaña.
+El MER (facturación de toda la tienda sin impuestos / toda la pauta) dice si el negocio puede sostener más pauta. Lo define la marca, no una campaña.
 
 | MER | Postura |
 |---|---|
 | ≥ objetivo + 1,5 | **Puede crecer, fuerte:** suma hasta un 15% más sobre la pauta total; el paso de cada subida llega al 30%. |
 | ≥ objetivo | **Puede crecer:** suma hasta un 10% más sobre la pauta total, y ese tope lo comparten todas las subidas. |
-| Entre el breakeven y el objetivo | **Solo realocar:** lo que sube sale de lo que se recorta; no se agrega presupuesto. Si ninguna campaña merece subir, lo liberado queda sin reasignar y se dice. |
+| Entre el breakeven y el objetivo | **Solo realocar:** lo que sube sale de lo que se recorta; no se agrega presupuesto. Si ninguna campaña merece subir, lo liberado queda sin reasignar: decir que el plan termina siendo un recorte neto, y de cuánto. |
 | < breakeven | **Achicar:** la pauta no se paga; de lo que se libera, solo se reinvierte la mitad. |
 
 ### Veredicto por campaña
@@ -80,20 +86,29 @@ Cada campaña se mide en las dos ventanas:
 | Situación | Decisión |
 |---|---|
 | Por encima del objetivo en 14 y en 21 días | **Subir** |
-| Debajo del breakeven en 14 y en 21 días | **Bajar** |
+| Debajo del breakeven en 14 y en 21 días | **Bajar**, salvo que aplique la regla del MER sano de abajo |
 | Sin una sola venta en 21 días (`revenue` en 0) | **Pausar.** Apagar no es recortar mucho, es otra decisión. |
 | Entre las dos varas | Sin cambios: "gana plata pero no llega al objetivo" |
 | Mejora en la corta y la larga todavía no llega | Sin cambios: "viene mejorando, pero en 21 días todavía no llega" |
 | Cae en la corta y la larga todavía gana | Sin cambios: "viene cayendo, pero en 21 días todavía gana" |
 
+**Regla del MER sano.** El ROAS de una campaña solo cuenta las ventas que se le atribuyen; el MER cuenta todas, también las orgánicas y las de búsqueda de marca que esas campañas ayudan a generar. Por eso puede pasar que la marca gane y casi todas las campañas queden debajo del breakeven con la misma vara. Cuando el MER está por encima del breakeven, antes de bajar una campaña calcular su límite generoso:
+
+- factor = ventas netas de la tienda (`revenue` − `revenueTax`) / suma del `revenue` de las campañas que no son búsqueda de marca. Si el snapshot trae `marketplace: true`, restar antes las ventas de marketplace (`revenueMl`): no dependen de estas campañas;
+- límite generoso de la campaña = su ROAS a 21 días × factor.
+
+Solo se baja la campaña que queda debajo del breakeven **también** con el límite generoso: esa pierde bajo cualquier supuesto. Las que quedan debajo con su ROAS atribuido pero arriba con el límite generoso van a "Sin cambios", con el motivo "pierde con sus ventas atribuidas, pero el MER la sostiene". Mostrar los dos números en la línea de esa campaña ("ROAS 1,73x; con su parte de las ventas no atribuidas, 3,81x"). Con el MER debajo del breakeven esta regla no aplica: se baja con el ROAS atribuido. El tope de 3 movimientos y el orden por "las que más drenan" se aplican solo entre las campañas que fallan también el límite generoso.
+
+Ignorar las filas con gasto 0 (por ejemplo "Link in bio"): no son campañas y no se pausan.
+
 Quedan fuera del plan, con el motivo:
 
 - campañas con menos del 2% de la pauta de la marca ("mueve menos del 2% del gasto");
 - búsqueda de marca, reconocida por el nombre de la campaña ("captura demanda que ya existe");
-- campañas con menos de 10 compras atribuidas ("muestra chica para escalar");
+- campañas con menos de 10 compras atribuidas en la ventana de 21 días ("muestra chica para escalar");
 - campañas con menos del 30% de clientes nuevos ("es recompra").
 
-Hay como máximo 3 movimientos por marca, y siempre se guarda un lugar para una subida si alguna lo merece. Si hay más de 3 campañas para bajar, entran las que más drenan: `gasto × (breakeven − ROAS)`. Las demás van a "Sin cambios" con el motivo "también está debajo del breakeven; queda para la próxima revisión".
+Hay como máximo 3 movimientos por marca, y siempre se guarda un lugar para una subida si alguna lo merece. Si hay más de 3 campañas para bajar, entran las que más drenan: `gasto × (breakeven − ROAS)`, con el gasto y el ROAS de la ventana de 21 días. Las demás van a "Sin cambios" con el motivo "también está debajo del breakeven; queda para la próxima revisión".
 
 ### Cuánto mover
 
@@ -105,7 +120,7 @@ Hay como máximo 3 movimientos por marca, y siempre se guarda un lugar para una 
 - **Cuánto se recorta:** `1 − (ROAS / breakeven)^(1/0,3)`, con tope de −30% por plan, porque más que eso resetea el aprendizaje. Si ni así vuelve al breakeven, decirlo en el porqué, sin proponer un segundo recorte.
 - **Cuál se sube primero:** la que más plata agrega, no la que mejor rinde por peso: `Δ gasto × (ROAS proyectado − breakeven) × (nROAS / ROAS)`. El último factor es la solidez: qué parte del retorno es de clientes nuevos. El nROAS se usa como multiplicador, nunca se compara contra una vara de ROAS.
 
-Los montos nuevos van en el mismo período que usa la campaña en la plataforma (`budgetPeriod`), redondeados según la moneda: al millar en pesos argentinos, chilenos o colombianos; a la unidad en dólares, euros, reales o soles. Si `budget` viene en `null` (pasa seguido), usar el gasto diario promedio de la ventana y avisar arriba del plan que los montos son una estimación. El plan dice qué hacer en el momento en que se corre la skill: no proponer escalones, próximas tandas ni un calendario de cambios.
+Los montos nuevos van en el mismo período que usa la campaña en la plataforma (`budgetPeriod`), redondeados según la moneda: al millar en pesos argentinos, chilenos o colombianos; a la unidad en dólares, euros, reales o soles. Si `budget` viene en `null` (pasa seguido), usar el gasto diario promedio de la ventana de 21 días, en la moneda del perfil, y avisar arriba del plan que los montos son una estimación por día. El plan dice qué hacer en el momento en que se corre la skill: no proponer escalones, próximas tandas ni un calendario de cambios.
 
 ### Modo relativo (sin breakeven)
 
@@ -138,9 +153,9 @@ Si la respuesta no trae el ROAS de la plataforma, la tarjeta arranca directament
 
 **Totales:** cuánto se libera, cuánto se reasigna y el neto.
 
-**Sin cambios:** una línea por campaña con el motivo ("gana plata pero no llega al objetivo", "está al filo del objetivo: subirla la deja abajo de la vara", "agrega menos plata que la que se sube", "viene mejorando, pero en 21 días todavía no llega", "viene cayendo, pero en 21 días todavía gana", "mueve menos del 2% del gasto").
+**Sin cambios:** una línea por campaña con el motivo ("pierde con sus ventas atribuidas, pero el MER la sostiene", "gana plata pero no llega al objetivo", "está al filo del objetivo: subirla la deja abajo de la vara", "agrega menos plata que la que se sube", "viene mejorando, pero en 21 días todavía no llega", "viene cayendo, pero en 21 días todavía gana", "mueve menos del 2% del gasto").
 
-Si no hay nada para mover, decirlo: "Nada para mover: ninguna campaña pasa el objetivo ni cae del breakeven en las dos ventanas."
+Si no hay nada para mover, decirlo: "Nada para mover: ninguna campaña pasa el objetivo, y ninguna pierde bajo cualquier supuesto en las dos ventanas."
 
 Ejemplos de tarjeta:
 
@@ -162,8 +177,8 @@ Ejemplos de tarjeta:
 
 Con `get_journey_funnel` sobre la ventana de 21 días, fase de adquisición, con `milestones: ["view_content", "add_to_cart", "begin_checkout"]`:
 
-- **El cliente promedio:** mediana de toques y de horas hasta la compra, por qué canal entra más seguido, por cuál cierra, y los 3 caminos más comunes.
-- **Los que más gastan:** de las órdenes que devuelve la herramienta (hasta 50, ordenadas por monto), usar las de primera compra (`isRepeat: false`), tomar el cuarto de arriba y compararlo con el resto: cantidad de toques, días hasta la compra (la compra trae solo la fecha) y canal de entrada (el campo del toque es `node`). Los productos vistos, solo si la respuesta los trae.
+- **El cliente promedio:** mediana de horas hasta la compra (`medianHoursToGoal`), y los 3 caminos más comunes de `topConvertingPaths`, de donde sale por qué canal entra más seguido y por cuál cierra. `medianTouches` cuenta todos los recorridos y no solo los que compran: para los toques de los compradores usar `goalAtTouch − 1` de las órdenes.
+- **Los que más gastan:** de las órdenes que devuelve la herramienta (hasta 50, ordenadas por monto), usar las de primera compra (`isRepeat: false`), y describirlas (son las de mayor monto de todo el período, así que ya son "los que más gastan"; no compararlas entre sí): cantidad de toques, días hasta la compra (la compra trae solo la fecha) y canal de entrada (el campo del toque es `node`). Los productos vistos, solo si la respuesta los trae.
 - **Una historia concreta:** un cliente de los que más gastan, contado con `get_customer_journey`. Las órdenes del embudo no traen identificador: buscar la orden en `list_recent_orders` por fecha y monto, y si no aparece una coincidencia única, saltear esta parte. No mostrar nombre ni mail.
 - **Qué significa para el plan:** una o dos frases que conecten con la parte 1. Por ejemplo: si una campaña que se baja es la que abre los recorridos de los clientes que más gastan, decirlo.
 

@@ -18,7 +18,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, detenerse y explicar que la skill lee los datos de la tienda desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** para comparar lo que dice la plataforma con lo que pasó hacen falta las ventas de la tienda con su recorrido, y la skill las lee desde Elykia, que en esta conversación no está conectada.
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada pongo lado a lado lo que se anota cada plataforma y lo que trackea Elykia, campaña por campaña, y te muestro si las plataformas sumadas se anotan más de lo que la tienda vendió."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los datos empiezan el día de la conexión. Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "Sumá el valor de compras que reportan Meta y Google en el mes y comparalo con la facturación de tu tienda en las mismas fechas. Si las plataformas juntas se anotan más de lo que vendiste, ya tenés la respuesta de fondo. Fijate también qué ventana de atribución usás en Meta."
+
+No repetir los pasos si el usuario sigue sin conectar.
 
 Con `connectedIso`, calcular los días desde la conexión. Con menos de 14 días, hacer el análisis igual y abrir avisando que la lectura es preliminar.
 
@@ -31,7 +38,7 @@ Rango: últimos 21 días cerrados (`from` y `to` explícitos, `to` = ayer), o de
 | Por canal | `get_channels_table`, `granularity: "channel"`, `model: "linear"` |
 | Por campaña | La misma llamada con `granularity: "campaign"` |
 | Campos | `spend`, `revenue` y `roas` (lo que trackea Elykia); `platformRevenue`, `platformRoas` y `platformConversions` (lo que dice la plataforma); `orders`; `nRevenue` y `nClients` (clientes nuevos); `attributionSetting` (casi siempre viene en `null`) |
-| Total de la tienda | `get_kpi_snapshot`: `revenue`, `revenueTax` y `orders`. Si trae `marketplace: true`, usar `revenueWeb` y `ordersWeb`. La respuesta es grande: ignorar `series` y `prevSeries` |
+| Total de la tienda | `get_kpi_snapshot`: `revenue`, `revenueTax`, `orders` y `revenueDelta` (cómo se movió la facturación contra el período anterior). Si trae `marketplace: true`, usar `revenueWeb`, `ordersWeb` y `revenueWebDelta`. La respuesta es grande: ignorar `series` y `prevSeries` |
 
 Ignorar las filas con `spend` 0 (por ejemplo "Link in bio").
 
@@ -43,7 +50,8 @@ Ignorar las filas con `spend` 0 (por ejemplo "Link in bio").
 4. **Impuestos: comparar sobre la misma base.** El `revenue` de `get_channels_table` viene **sin impuestos**; el `revenue` de `get_kpi_snapshot` viene **con impuestos**, y el `platformRevenue` normalmente también (es el valor de compra que la tienda le manda a la plataforma). Si `revenueTax` es mayor que 0:
    - tasa = `revenueTax / (revenue − revenueTax)`, con los dos campos del snapshot;
    - ventas de Elykia con impuestos = `revenue` de la fila × (1 + tasa);
-   - la proporción se calcula contra ese número. Sin este ajuste sale inflada por el impuesto (un 21% en Argentina) y puede cambiar el veredicto.
+   - el `roas` de la fila también se multiplica por (1 + tasa) antes de mostrarlo, de armar el ranking o de compararlo con el ROAS de equilibrio: `platformRoas` ya viene con impuestos;
+   - la proporción se calcula contra esos números. Sin este ajuste sale inflada por el impuesto (un 21% en Argentina) y puede cambiar el veredicto.
    Mostrar la proporción ajustada como principal y avisar que se ajustó. Si `revenueTax` es 0 o no viene, usar `revenue` tal cual.
 5. **Nombres.** Decir "lo que trackea Elykia" o "ROAS de Elykia". Nunca "ROAS real".
 
@@ -72,7 +80,7 @@ Regla de campañas chicas: con menos de 20 `orders` en el rango, no dar veredict
 
 Regla de decisión invertida: preguntarle al usuario su ROAS de equilibrio (el mínimo para no perder dinero); si no lo sabe, usar 1 y decirlo. Si una campaña queda de un lado de esa vara con el número de la plataforma y del otro con el de Elykia, informarla aparte como "la decisión depende de qué número uses", con los dos.
 
-Regla de remarketing: un ROAS varias veces superior al promedio con la facturación total plana se lee, por defecto, como crédito reasignado y no como ventas nuevas. No alcanza para apagarla: alcanza para no escalarla con ese número.
+Regla de remarketing: un ROAS varias veces superior al promedio con la facturación total plana (`revenueDelta` de menos de 10% para cualquier lado) se lee, por defecto, como crédito reasignado y no como ventas nuevas. No alcanza para apagarla: alcanza para no escalarla con ese número.
 
 ## Formato de salida
 
@@ -89,7 +97,7 @@ Y abajo, el total de la tienda contra la suma de las plataformas.
 
 ### Campañas que cambian de lugar
 
-| Campaña | ROAS de la plataforma | Puesto | ROAS de Elykia | Puesto | % clientes nuevos |
+| Campaña | ROAS de la plataforma | Puesto | ROAS de Elykia | Puesto | % de ventas a clientes nuevos |
 |---|---:|---:|---:|---:|---:|
 
 ### Qué cambia en el plan

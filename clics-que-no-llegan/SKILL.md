@@ -17,7 +17,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, detenerse y explicar que la skill lee los datos de la tienda desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **Qué falta:** la skill lee las visitas de la tienda desde Elykia, y en esta conversación Elykia no está conectada.
+2. **Qué va a poder ver**, con las palabras de su pregunta: "Con tu tienda conectada pongo los clics que te cobra Meta al lado de las visitas que llegaron a la tienda desde Meta, y te digo si se perdieron en el camino o entraron sin etiqueta."
+3. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los datos empiezan el día de la conexión. Los primeros 30 días son gratis: decirlo como dato, al final.
+4. **Algo para mirar hoy**, como chequeo y no como reemplazo del análisis: "En el Administrador de anuncios sumá las columnas 'Clics en el enlace' y 'Visitas a la página de destino'. Si las visitas son menos del 70% de los clics, el problema es de carga. Abrí un anuncio en el celular y contá cuánto tarda."
+
+No repetir los pasos si el usuario sigue sin conectar.
 
 ## Datos
 
@@ -45,7 +52,7 @@ El conector no da sesiones por campaña. Por campaña solo hay clics.
 3. La primera habla de carga: velocidad, peso de la página, navegador interno de la app.
 4. La segunda habla de medición: parámetros que se pierden, redirecciones, cambios de dominio, bloqueadores.
 5. Sumar la fila de referencia de la misma red. Si los clics "aparecen" al sumarla, no se perdieron: llegaron sin etiqueta. Eso es un problema de UTMs y sigue en `chequeo-utms-click-ids`.
-6. Ver a dónde manda cada campaña: listar las campañas por clics y comparar con las páginas de entrada con más sesiones. Si la campaña con más clics apunta a una página que casi no figura como entrada, el problema está en ese link.
+6. Ver a dónde manda cada campaña. El conector no trae el link de destino: listar las campañas por clics y pedirle al usuario el link de las dos o tres primeras. Comparar con las páginas de entrada con más sesiones. Si la campaña con más clics apunta a una página que casi no figura como entrada, el problema está en ese link. Si el usuario no da los links, saltear la comparación y anotarlo.
 7. Decir cuál de los problemas es más grande y qué se arregla primero.
 
 ## Reglas de decisión
@@ -63,7 +70,7 @@ Cuando solo hay `clicks` (es lo más común), comparar clics contra sesiones pag
 | Veredicto | Sesiones pagas sobre clics |
 |---|---|
 | Los clics llegan | 70% o más |
-| Zona gris | Entre 40% y 70%. Sumar la fila de referencia antes de concluir |
+| Zona gris | Entre 40% y 70%. Sumar la fila de referencia: si con ella pasa de 70%, los clics llegan pero sin etiqueta; si no, es un problema a investigar |
 | Hay un problema a investigar | Menos de 40% |
 
 En este modo no se puede separar carga de medición sin abrir el link: decirlo, y pedirle al usuario que abra un anuncio en el celular y cuente cuánto tarda.
@@ -76,16 +83,18 @@ Regla de alcance: esta skill termina cuando el visitante llega. Visitas sanas si
 
 ### Veredicto
 
-Normal, primero carga, o primero medición.
+Con las dos proporciones: normal, primero carga, o primero medición. Con una sola: los clics llegan, zona gris, o hay un problema a investigar.
 
 ### La escalera
 
 | Paso | Cantidad | % del paso anterior |
 |---|---:|---:|
 
+Las sesiones totales del sitio van abajo, como referencia y sin porcentaje: no son un escalón.
+
 ### Dónde se concentra
 
-| Campaña | Clics | % de los clics | Página de destino |
+| Campaña | Clics | % de los clics | Página de destino (si el usuario la dio) |
 |---|---:|---:|---|
 
 Y al lado, las páginas de entrada con más sesiones.

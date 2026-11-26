@@ -1,6 +1,6 @@
 ---
 name: punto-ciego-iphone
-description: Dimensiona cuánto de lo que pasa en iPhone y Safari queda fuera de lo que reporta Meta, comparando la mezcla de dispositivos y navegadores de la tienda (visitas y compras) con el desglose por dispositivo de la plataforma, para separar un mal rendimiento de un mal reporte. Requiere el conector MCP de Elykia y una exportación de Meta desglosada por dispositivo. Usar antes de excluir iPhone de una campaña, cuando Meta muestra a iPhone rindiendo mucho peor que Android, o cuando las ventas de la tienda no bajan aunque el reporte de Meta sí.
+description: Dimensiona cuánto de lo que pasa en iPhone y Safari queda fuera de lo que reporta Meta, comparando la mezcla de dispositivos y navegadores de la tienda (visitas y compras) con el desglose por dispositivo de la plataforma, para separar un mal rendimiento de un mal reporte. Requiere el conector MCP de Elykia; si además hay una exportación de Meta desglosada por dispositivo, compara las dos. Usar antes de excluir iPhone de una campaña, cuando Meta muestra a iPhone rindiendo mucho peor que Android, o cuando las ventas de la tienda no bajan aunque el reporte de Meta sí.
 ---
 
 # Punto ciego de iPhone
@@ -17,7 +17,14 @@ Pedidos habituales:
 
 ## Paso 0: requisitos
 
-Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, detenerse y explicar que la skill lee los datos de la tienda desde Elykia. Dar los pasos para conectarla, una sola vez y sin tono de venta (lleva menos de 20 minutos y es gratis por 30 días): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude".
+Esta skill solo funciona con el conector MCP de Elykia. Si `list_profiles` no está disponible, no correr el análisis. Responder en este orden, corto, sin tono de venta y sin empezar con "no puedo":
+
+1. **La respuesta que no depende de los datos**, primero: "Mientras tanto, no lo excluyas. Sacar iPhone saca la audiencia y el problema de reporte juntos, así que siempre parece que funcionó. Si querés probar, hacé un cambio chico y compará las ventas totales de la tienda antes y después, no el reporte de Meta."
+2. **Qué falta para medirlo:** la skill lee las visitas y las compras por dispositivo desde Elykia, y en esta conversación Elykia no está conectada.
+3. **Qué va a poder ver:** "Con tu tienda conectada te muestro qué parte de tus compras se hace desde Safari y si convierte parecido al resto. Con eso se ve si el mal número de iPhone es rendimiento o reporte."
+4. **Cómo conectarla** (lleva menos de 20 minutos): crear la cuenta en https://www.elykia.com.ar/onboarding, sumar la tienda y las cuentas de Meta y Google en "Conectar", y en "Asistentes de IA" tocar "Claude" y "Abrir en Claude". Los datos empiezan el día de la conexión. Los primeros 30 días son gratis: decirlo como dato, al final.
+
+No repetir los pasos si el usuario sigue sin conectar.
 
 ## Input
 
@@ -71,7 +78,7 @@ Regla de señal: si la Conversions API no está activa, la diferencia va a ser m
 
 ### Veredicto sobre el punto ciego
 
-Chico, relevante, o no se puede juzgar.
+Chico, relevante, no se puede juzgar, o sin exportación (solo la mezcla de la tienda). Si el usuario preguntó si excluye iPhone, contestar sí o no en la primera línea.
 
 ### Las dos mezclas
 
@@ -79,6 +86,8 @@ Chico, relevante, o no se puede juzgar.
 |---|---:|---:|---:|
 | Safari (aprox. iPhone) | | | |
 | Resto | | | |
+
+Sin exportación, la columna de Meta lleva solo el total (`platformConversions`) en una fila aparte.
 
 ### Qué es reporte y qué es rendimiento
 
